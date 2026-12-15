@@ -6,6 +6,7 @@
 #include <SDL_image.h>
 
 #include <algorithm>
+#include <cstdint>
 #include <iostream>
 #include <optional>
 #include <random>
@@ -14,12 +15,15 @@
 #include "SaveData.h"
 #include "core/GameSnapshot.h"
 #include "core/GameplayConfig.h"
+#include "core/GameplayProfile.h"
 #include "core/InputCommand.h"
 #include "core/MapCatalog.h"
 #include "core/Simulation.h"
 #include "sdl/AssetManager.h"
+#include "sdl/RogueliteVisuals.h"
 #include "sdl/SdlAssetCatalog.h"
 #include "sdl/SdlAppSettings.h"
+#include "sdl/SdlAppIcon.h"
 #include "sdl/SdlAudioCatalog.h"
 #include "sdl/SdlAudioManager.h"
 #include "sdl/SdlGameRenderer.h"
@@ -38,7 +42,7 @@ namespace {
 	bool isTerminalState(
 		neon::GameState state) {
 		return state == neon::GameState::Gameover ||
-			state == neon::GameState::Victory;
+			state == neon::GameState::Victory || state == neon::GameState::EncounterFault;
 	}
 
 	int wrappedSelection(
@@ -93,8 +97,21 @@ namespace {
 }//namespace
 
 int runNeonSiege(
-	bool smokeTest) {
-	const neon::GameplayConfig config{};
+	bool smokeTest,
+	neon::RogueliteContentVersion contentVersion) {
+	// The shipped game runs the roguelite ruleset explicitly, so the play mode
+	// is never decided by a test configuration or by a default that happens to
+	// be flipped later. The legacy ruleset stays available for the existing
+	// replay and regression suites.
+	//
+	// The default entry plays original content unless an explicit trial
+	// version is passed from the command line. The shared core profile is the
+	// one place that defines the production values of each content version,
+	// so code that rebuilds a run from a replay tape builds the same config.
+	const neon::GameplayConfig config =
+		neon::makeProductionGameplayConfig(
+			neon::GameplayRuleset::Roguelite,
+			contentVersion);
 
 	SDL_SetMainReady();
 	if (SDL_Init(SDL_INIT_VIDEO) != 0) {
@@ -174,6 +191,11 @@ int runNeonSiege(
 	}
 
 	neon::sdl::AssetManager assetManager{};
+	// Both shell and SDL window icons are embedded in the Windows executable.
+	// Icon failure is non-fatal and must not change gameplay/startup behavior.
+	if (!neon::sdl::applyAppWindowIcon(window)) {
+		std::cerr << "Window icon warning: " << SDL_GetError() << '\n';
+	}
 	const neon::sdl::AssetLoadReport assetLoadReport =
 		neon::sdl::loadGameAssets(
 			renderer,
@@ -236,6 +258,15 @@ int runNeonSiege(
 	};
 	std::optional<neon::MapId> previousMapId;
 
+	// The run seed is drawn in the application layer. The simulation never
+	// reads a clock or a random_device, so a run stays reproducible once the
+	// seed is handed over. A retry keeps the seed it already has; only a new
+	// run from the main menu draws a fresh one.
+	std::mt19937 runSeedEngine{
+		std::random_device{}()
+	};
+	std::uint32_t runSeed = 0u;
+
 	SaveData saveData;
 	const std::string highScorePath = smokeTest
 		? std::string{}
@@ -245,7 +276,69 @@ int runNeonSiege(
 		? saveData.loadHighScore(highScorePath)
 		: 0;
 
+	// Native cursor policy for the extended-v2 reticle. The arrow is hidden
+	// only during actual extended-v2 Playing, while this window has mouse
+	// focus and the pointer is inside the letterboxed game viewport; every
+	// other screen, state and exit path shows it again. Legacy and Original
+	// never hide it, so no SDL cursor call is ever made for them.
+	const bool extendedVisualsEnabled =
+		neon::rogueliteContentVersionIsExtended(
+			config.ruleset,
+			config.rogueliteContentVersion);
+	bool nativeCursorHidden = false;
+
+	auto applyCursorPolicy = [&](bool hide) {
+		if (hide == nativeCursorHidden) {
+			return;
+		}
+		SDL_ShowCursor(hide ? SDL_DISABLE : SDL_ENABLE);
+		nativeCursorHidden = hide;
+	};
+
+	auto desiredCursorHidden = [&](
+		bool gameplayScreen,
+		neon::GameState state) {
+		// Menus, pause, panels, intermission, terminal screens and every
+		// non-extended run never query the mouse at all.
+		if (!gameplayScreen ||
+			!extendedVisualsEnabled ||
+			state != neon::GameState::Playing) {
+			return false;
+		}
+
+		neon::sdl::CursorPolicyInput policy{};
+		policy.gameplayScreen = gameplayScreen;
+		policy.extendedVisuals = extendedVisualsEnabled;
+		policy.state = state;
+		policy.windowHasMouseFocus = SDL_GetMouseFocus() == window;
+		int pointerX = 0;
+		int pointerY = 0;
+		SDL_GetMouseState(&pointerX, &pointerY);
+		int windowWidth = 0;
+		int windowHeight = 0;
+		SDL_GetWindowSize(window, &windowWidth, &windowHeight);
+		int outputWidth = 0;
+		int outputHeight = 0;
+		SDL_GetRendererOutputSize(renderer, &outputWidth, &outputHeight);
+		int logicalWidth = 0;
+		int logicalHeight = 0;
+		SDL_RenderGetLogicalSize(renderer, &logicalWidth, &logicalHeight);
+		policy.pointerInsideViewport =
+			neon::sdl::windowPointToLogical(
+				neon::Vec2{
+					static_cast<float>(pointerX),
+					static_cast<float>(pointerY) },
+				windowWidth,
+				windowHeight,
+				outputWidth,
+				outputHeight,
+				logicalWidth,
+				logicalHeight).inside;
+		return neon::sdl::shouldHideNativeCursor(policy);
+	};
+
 	auto returnToMainMenu = [&]() {
+		applyCursorPolicy(false);
 		audioManager.stopAll();
 		screen = AppScreen::MainMenu;
 		mainMenuSelection = 0;
@@ -268,11 +361,18 @@ int runNeonSiege(
 				mapSelectionEngine,
 				previousMapId
 			);
-		if (simulation.reset(selectedMap)) {
+
+		// A brand new run draws a fresh seed. A rejected map (which cannot
+		// happen with chooseRandomPresetMap, but is still handled) falls back
+		// to the current map and seed instead of leaving a half-built run.
+		const std::uint32_t nextRunSeed =
+			static_cast<std::uint32_t>(runSeedEngine());
+		if (simulation.reset(selectedMap, nextRunSeed)) {
 			previousMapId = selectedMap;
+			runSeed = nextRunSeed;
 		}
 		else {
-			simulation.reset();
+			simulation.resetWithSeed(runSeed);
 		}
 		const auto initialPresentationEvents =
 			simulation.consumePresentationEvents();
@@ -307,6 +407,10 @@ int runNeonSiege(
 		if (sdlInput.quitRequested()) {
 			break;
 		}
+
+		applyCursorPolicy(desiredCursorHidden(
+			screen == AppScreen::Gameplay,
+			simulation.state()));
 
 		neon::InputCommand command =
 			sdlInput.consumeCommand();
@@ -571,14 +675,36 @@ int runNeonSiege(
 			neon::GameState::UpgradeSelection) {
 			const neon::GameSnapshot upgradeSnapshot =
 				simulation.snapshot();
-			const int optionCount = std::max(
-				1,
-				upgradeSnapshot.upgradeOptionCount
+
+			// The panel kind decides which count is authoritative. A legacy
+			// panel and a roguelite panel never borrow each other's numbers,
+			// and neither of them is inferred from the other's members.
+			const bool roguelitePanel =
+				upgradeSnapshot.panelKind ==
+					neon::UpgradePanelKind::RogueliteCore ||
+				upgradeSnapshot.panelKind ==
+					neon::UpgradePanelKind::RogueliteStrengthening;
+
+			const int realOptionCount = roguelitePanel
+				? upgradeSnapshot.rogueliteOptionCount
+				: upgradeSnapshot.upgradeOptionCount;
+
+			// Only real candidates are selectable. `selectableCount` bounds
+			// every hit test so an empty slot or an out of range index can
+			// never confirm a card; `navigableCount` keeps the keyboard
+			// cursor on a real position even in a short panel.
+			const int selectableCount = std::min(
+				realOptionCount,
+				3
 			);
+			const int navigableCount =
+				realOptionCount > 0
+				? realOptionCount
+				: 1;
 
 			if (!upgradeScreenActive) {
 				upgradeSelection =
-					std::min(1, optionCount - 1);
+					std::min(1, navigableCount - 1);
 				upgradeScreenActive = true;
 				upgradeInputLockRemaining =
 					upgradeInputLockDuration;
@@ -606,7 +732,7 @@ int runNeonSiege(
 						uiCommand.pointerY
 					);
 				if (hoveredOption >= 0 &&
-					hoveredOption < optionCount) {
+					hoveredOption < selectableCount) {
 					upgradeSelection = hoveredOption;
 				}
 			}
@@ -615,19 +741,20 @@ int runNeonSiege(
 				upgradeSelection = wrappedSelection(
 					upgradeSelection,
 					-1,
-					optionCount
+					navigableCount
 				);
 			}
 			if (uiCommand.rightPressed) {
 				upgradeSelection = wrappedSelection(
 					upgradeSelection,
 					1,
-					optionCount
+					navigableCount
 				);
 			}
 
 			bool confirmUpgrade =
 				upgradeInputArmed &&
+				selectableCount > 0 &&
 				uiCommand.confirmPressed;
 			if (upgradeInputArmed &&
 				uiCommand.pointerPressed) {
@@ -637,7 +764,7 @@ int runNeonSiege(
 						uiCommand.pointerPressedY
 					);
 				if (pressedOption >= 0 &&
-					pressedOption < optionCount) {
+					pressedOption < selectableCount) {
 					upgradeSelection = pressedOption;
 					upgradePointerPressedOption =
 						pressedOption;
@@ -663,6 +790,13 @@ int runNeonSiege(
 				}
 				upgradePointerPressedOption = -1;
 			}
+			// A short panel keeps the cursor inside the real candidates; an
+			// empty one parks it at zero, where confirmation is already
+			// refused because selectableCount is zero.
+			if (upgradeSelection >= navigableCount) {
+				upgradeSelection = 0;
+			}
+
 			if (upgradeSelection != previousUpgradeSelection) {
 				audioManager.play(neon::sdl::SoundId::UiSelect);
 			}
@@ -737,7 +871,7 @@ int runNeonSiege(
 			presentationEvents
 		);
 
-		if (isTerminalState(snapshot.state) &&
+		if ((snapshot.state == neon::GameState::Gameover || snapshot.state == neon::GameState::Victory) &&
 			snapshot.score > highScore) {
 			highScore = snapshot.score;
 			if (persistenceEnabled &&
@@ -765,6 +899,10 @@ int runNeonSiege(
 			std::to_string(displayedHighScore);
 		SDL_SetWindowTitle(window, title.c_str());
 
+		// Re-evaluated with the state this frame actually renders, so a pause,
+		// panel or terminal reached during this frame restores the arrow now.
+		applyCursorPolicy(desiredCursorHidden(true, snapshot.state));
+
 		gameRenderer.render(
 			snapshot,
 			presentationEvents,
@@ -775,6 +913,10 @@ int runNeonSiege(
 			running = false;
 		}
 	}
+
+	// Every way out of the loop (quit request, smoke test, menu exit) shows
+	// the arrow again before the window goes away.
+	applyCursorPolicy(false);
 
 	if (persistenceEnabled &&
 		!saveData.saveHighScore(highScorePath, highScore)) {

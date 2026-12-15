@@ -19,6 +19,97 @@ Before any commercial distribution, retain this provenance record and verify
 the distribution terms that apply to the image-generation service and the
 storefront where the game will be published.
 
+## Content version 2 enemy textures (added after the original set)
+
+These two textures were added for the content version 2 encounters. They are
+not part of the 2026-09-24 set above. Facts that are not recorded below are
+pending owner confirmation and must not be filled in by guesswork. No image
+was modified when this record was written.
+
+| Runtime path | Size | Pixels | SHA-256 |
+| --- | --- | --- | --- |
+| `textures/entities/enemy_lancer.png` | 820,396 bytes | 1254 x 1254 | `6FBB604A79993745CF8610854F944A8FEAB088CA42DC8B90942E7193E6B2159B` |
+| `textures/entities/enemy_boss.png` | 1,573,673 bytes | 1254 x 1254, RGBA | `31C4864A3258E422365CBE8C5A07C0C8E17BE3F957FFF6928BCA7DE3EABBC733` |
+
+`enemy_lancer.png` (Lancer elite):
+
+- Source: OpenAI built-in image generation in the owner's project
+  conversation, confirmed by the owner on 2026-10-16 ("本对话内生成的").
+- Exact generating model and generation date: not established; the
+  confirmation date is not the generation date.
+- Terms review: see the shared review below.
+
+`enemy_boss.png` (Bastion Boss):
+
+- Owner handoff: generated with the built-in image tool; the original output
+  is retained by the owner.
+- Art brief: front-facing, pixel-shaded fortress mech with ivory and charcoal
+  armour, crimson panels, mechanical fists, shoulder launchers, an orange-red
+  chest reactor and a transparent background.
+- Source: OpenAI built-in image generation in the same project conversation,
+  confirmed by the owner on 2026-10-16. This supersedes the service-identity
+  question recorded historically in acceptance section 24.4.
+- Exact generating model and generation date: not established; do not infer
+  them from the confirmation date or file timestamps.
+- Terms review: see the shared review below.
+
+### Generated-art terms review (2026-10-16)
+
+Codex reviewed OpenAI's current Terms of Use, effective January 1, 2026:
+https://openai.com/policies/terms-of-use/
+The Content section assigns OpenAI's rights, if any, in Output to the user,
+to the extent permitted by applicable law. It also makes the user responsible
+for Content and the rights needed for Input, and explains that outputs may
+not be unique. The service terms were also consulted:
+https://openai.com/policies/service-terms/
+
+This supports proceeding with generated-art game-distribution preparation,
+subject to the applicable agreement, policies and law. It is not a guarantee
+of copyright protection, exclusivity, non-infringement or clearance of any
+third-party reference material. The owner must retain the generation record
+and review any supplied reference inputs; this record does not invent an
+input-rights confirmation or assert that every legal risk has been cleared.
+
+The same output-rights review is relevant to the original OpenAI-generated
+visual set recorded above. Lancer and Boss provenance is now owner-confirmed;
+their exact model and generation dates remain unspecified, not guessed.
+itch.io's current quality guidelines ask creators to disclose generative-AI
+materials through AI Disclosure:
+https://itch.io/docs/creators/quality-guidelines#ai-disclosure
+Disclose the generated graphics, including both textures. Public release
+still requires the owner's approval; source confirmation alone is not it.
+
+## Application icon (approved 2026-10-20; icon build accepted)
+
+- Source: built-in OpenAI image generation in this project conversation;
+  the owner selected the cyan/magenta mechanical helmet preview and
+  authorized application/window icon integration on 2026-10-20.
+- Master: `resources/app_icon/approved_icon_source.png` (project-root
+  relative, not a new runtime texture slot), 1254 x 1254 RGB, 1,333,295 bytes.
+- Master SHA-256:
+  `30709FB5B90F916386BB5FFB793F2F449E4E141330E3D392F6E83362FD1AF6C4`.
+- Exact model identity: not supplied. The original generated output is
+  preserved; the project master is a byte-identical copy.
+- Derivatives: seven-size `neon_siege.ico`, 256 px `window_icon.png` and a
+  native-size inspection sheet in `resources/app_icon/`. Only size/format
+  conversion was applied, using Windows System.Drawing; no repainting,
+  cropping, third-party stock art or new image-generation call.
+- Full generation prompt, export hashes and integration notes are retained
+  in `resources/app_icon/README.md`; conversion source is
+  `tools/export_app_icon.ps1`.
+- The icon is embedded into the Windows executable at build time and is
+  separate from the 27 existing runtime assets. Original sprites and audio
+  are unchanged. The icon is not a screenshot or a replacement store cover.
+- Disclose this as generated graphics. The output-rights caveats in the
+  generated-art terms review above still apply; no new legal clearance is
+  asserted. No new terms review was performed for this export-only batch.
+- Status: the icon build passed owner-run automated and manual acceptance
+  (executable 3,035,136 bytes, SHA-256
+  `95214D5C80AA4AD0A1C7E55D79D59CEBA6CB8055DC3387B24C3CF1F47D0710AF`).
+  The packaging guard is synchronized; new packaging, archive validation,
+  itch client validation and publication remain pending. See
+  `docs/roguelite_phase2_acceptance.md` section 26.6.
+
 ## Neon Siege original synthesized sound set
 
 All fourteen runtime sound effects are original works authored by this

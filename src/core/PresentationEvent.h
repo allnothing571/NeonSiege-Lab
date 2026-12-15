@@ -20,7 +20,18 @@ namespace neon {
 		WaveStarted,
 		UpgradeSelected,
 		Victory,
-		GameOver
+		GameOver,
+
+		// Roguelite additions. They are appended at the end on purpose so every
+		// pre-existing value keeps its number and old recordings stay valid.
+		// There is deliberately no separate sound for an arc discharge: the
+		// audio manager handles it explicitly as silent so a chain never
+		// replays a whole shot or death cue per secondary target.
+		ArcDischarged,
+		CoreOffered,
+		CoreSelected,
+		StrengtheningOffered,
+		StrengtheningSelected
 	};
 
 	struct PresentationEvent
@@ -31,6 +42,13 @@ namespace neon {
 		EntityId targetId = invalidEntityId;
 		Vec2 position{};
 		int value = 0;
+
+		// End point of an effect that is drawn as a segment, currently the arc
+		// discharge line. It stays at the origin for every other event, so the
+		// field is additive and nothing else has to read it.
+		Vec2 endPosition{};
+
+		bool hasEndPosition = false;
 	};
 
 }//namespace neon

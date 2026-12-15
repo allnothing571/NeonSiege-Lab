@@ -157,12 +157,40 @@ namespace neon {
 			invulnerabilityRemaining_ = 0.0f;
 		}
 
+		// Original behaviour, kept for the legacy ruleset: raising the ceiling
+		// also raises the current health by the same amount.
 		void increaseMaximumHealth(int amount) {
 			if (amount <= 0) {
 				return;
 			}
 			maxHealth_ += amount;
 			health_ = std::min(maxHealth_, health_ + amount);
+		}
+
+		// Adjusts the ceiling without healing. The roguelite path needs the two
+		// responsibilities apart: taking an armour card raises the ceiling and
+		// then restores a fixed amount once, and neither a refused selection nor
+		// a parameter preview may restore anything.
+		void setMaximumHealthWithoutHealing(int maximumHealth) {
+			maxHealth_ = std::max(0, maximumHealth);
+			health_ = std::min(health_, maxHealth_);
+			if (health_ <= 0 && maxHealth_ > 0) {
+				health_ = 0;
+			}
+		}
+
+		// Adds health up to the current ceiling. Returns the amount actually
+		// restored, so a caller can report what happened without guessing.
+		int restoreHealth(int amount) {
+			if (amount <= 0) {
+				return 0;
+			}
+			const int before = health_;
+			health_ = std::min(maxHealth_, health_ + amount);
+			if (health_ < 0) {
+				health_ = 0;
+			}
+			return health_ - before;
 		}
 
 		int health() const {

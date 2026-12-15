@@ -1,0 +1,5 @@
+#include "AppIconResources.h"
+
+// File lookup uses the target's resources/app_icon include directory.
+IDI_NEONSIEGE_APP_ICON ICON "neon_siege.ico"
+IDR_NEONSIEGE_WINDOW_ICON_PNG RCDATA "window_icon.png"

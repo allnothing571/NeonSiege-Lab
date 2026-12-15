@@ -397,7 +397,7 @@ namespace neon {
 			int,
 			rogueliteStrengtheningTypeCount
 		>& levels
-	) const noexcept {
+	) noexcept {
 		const int damageBoostLevel = levels[strengtheningIndex(
 			RogueliteStrengtheningType::DamageBoost)];
 		const int fireRateLevel = levels[strengtheningIndex(

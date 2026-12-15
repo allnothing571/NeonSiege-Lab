@@ -2,6 +2,8 @@
 
 #include <cstdint>
 
+#include "core/GameplayRuleset.h"
+#include "core/RogueliteContentVersion.h"
 #include "core/Types.h"
 
 namespace neon {
@@ -15,6 +17,18 @@ namespace neon {
 
 		static constexpr float defaultPlayerSize =
 			48.0f;
+
+		// Defaults to the original rules so every existing caller, replay and
+		// regression test keeps its behaviour. The shipped game configuration
+		// opts into Roguelite explicitly in the application layer.
+		GameplayRuleset ruleset = GameplayRuleset::Legacy;
+
+		// Which generation of roguelite content a run plays. The default is the
+		// original content, so every existing caller, replay and regression test
+		// keeps its behaviour. Only the shipped game opts into the extended
+		// content explicitly, and even then only under the roguelite ruleset.
+		RogueliteContentVersion rogueliteContentVersion =
+			RogueliteContentVersion::Original;
 
 		Rect worldBounds{
 			0.0f,

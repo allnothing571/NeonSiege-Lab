@@ -105,6 +105,20 @@ namespace neon_test {
 		}                                                               \
 	} while (false)
 
+// Inequality for two values that already share a type. Used by the combat and
+// integration suites to assert that two identifiers are genuinely different.
+#define CHECK_NE(caseName, firstValue, secondValue)                     \
+	do {                                                                \
+		const auto firstText = ::neon_test::toText(firstValue);         \
+		const auto secondText = ::neon_test::toText(secondValue);       \
+		if (firstText == secondText) {                                  \
+			::neon_test::report(                                        \
+				__FILE__, __LINE__, caseName,                           \
+				"a value different from " + firstText,                   \
+				secondText);                                            \
+		}                                                               \
+	} while (false)
+
 #define NEON_TEST_CASE(functionName)                                    \
 	do {                                                               \
 		std::fprintf(stderr, "  running " #functionName "\n");         \

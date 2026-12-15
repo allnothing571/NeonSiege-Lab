@@ -59,6 +59,18 @@ namespace neon {
 		RogueliteStats stats(
 			const GameplayConfig& config) const noexcept;
 
+		// Same conversion, but for an explicit core and level table. The
+		// roguelite combat module reuses it so a run never ends up with two
+		// copies of the authored numbers.
+		static RogueliteStats statsForBuild(
+			const GameplayConfig& config,
+			RogueliteCoreType core,
+			const std::array<
+				int,
+				rogueliteStrengtheningTypeCount
+			>& levels
+		) noexcept;
+
 		// Full preview of the build that would result from taking the offer at
 		// `optionIndex`. A strengthening offer previews the current core with
 		// that card's level temporarily raised; a core offer previews the build
@@ -73,15 +85,6 @@ namespace neon {
 			RogueliteStats& result) const noexcept;
 
 	private:
-		RogueliteStats statsForBuild(
-			const GameplayConfig& config,
-			RogueliteCoreType core,
-			const std::array<
-				int,
-				rogueliteStrengtheningTypeCount
-			>& levels
-		) const noexcept;
-
 		bool canApply(const RogueliteOffer& offer) const noexcept;
 
 		std::array<

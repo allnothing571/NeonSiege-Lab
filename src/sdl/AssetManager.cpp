@@ -136,11 +136,7 @@ namespace neon::sdl {
 		const SDL_Rect sourceBounds =
 			visibleBounds(
 				convertedSurface,
-				id == TextureId::ObstacleCrossfire ||
-				id == TextureId::ObstacleSplitCorridors ||
-				id == TextureId::ObstacleBrokenDistrict
-				? 24u
-				: 1u
+				visibleAlphaThreshold(id)
 			);
 		SDL_Surface* textureSurface = convertedSurface;
 
@@ -192,10 +188,29 @@ namespace neon::sdl {
 		);
 		SDL_SetTextureScaleMode(
 			loadedTexture,
-			SDL_ScaleModeNearest
+			usesLinearFiltering(id)
+			? SDL_ScaleModeLinear
+			: SDL_ScaleModeNearest
 		);
 		storeTexture(id, loadedTexture);
 		return true;
+	}
+
+	unsigned char AssetManager::visibleAlphaThreshold(
+		TextureId id) noexcept {
+		if (id == TextureId::ObstacleCrossfire ||
+			id == TextureId::ObstacleSplitCorridors ||
+			id == TextureId::ObstacleBrokenDistrict) {
+			return 24u;
+		}
+		if (id == TextureId::EnemyLancer || id == TextureId::EnemyBoss) {
+			return 17u;
+		}
+		return 1u;
+	}
+
+	bool AssetManager::usesLinearFiltering(TextureId id) noexcept {
+		return id == TextureId::EnemyLancer || id == TextureId::EnemyBoss;
 	}
 
 	SDL_Texture* AssetManager::texture(

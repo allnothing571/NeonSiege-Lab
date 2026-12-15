@@ -8,6 +8,7 @@ namespace neon {
 		Intermission,
 		UpgradeSelection,
 		Gameover,
-		Victory
+		Victory,
+		EncounterFault
 	};
 }//namespace neon

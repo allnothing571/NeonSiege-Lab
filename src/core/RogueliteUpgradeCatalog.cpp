@@ -168,9 +168,9 @@ namespace neon {
 				2,
 				"射速提升",
 				"Fire Rate",
-				"每级把开火间隔缩短为 1/(1+10%)。",
-				"Each level divides the fire interval by "
-				"1 + 10%."
+				"开火间隔 = 基础间隔 / (1 + 0.10 × 等级)。",
+				"Fire interval = base interval / "
+				"(1 + 0.10 * level)."
 			},
 			{
 				RogueliteStrengtheningType::AmmoSystem,

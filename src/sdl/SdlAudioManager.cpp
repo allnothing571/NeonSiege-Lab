@@ -223,6 +223,15 @@ namespace neon::sdl {
 				break;
 			case PresentationEventType::None:
 			case PresentationEventType::EnemyDamaged:
+			// Arc links, core offers and core or strengthening selections are
+			// deliberately silent here. The selection confirmation reuses the
+			// existing upgrade sound and the arc never replays a shot or a
+			// death cue for every chained target.
+			case PresentationEventType::ArcDischarged:
+			case PresentationEventType::CoreOffered:
+			case PresentationEventType::CoreSelected:
+			case PresentationEventType::StrengtheningOffered:
+			case PresentationEventType::StrengtheningSelected:
 				break;
 			}
 		}

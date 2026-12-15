@@ -1,0 +1,9 @@
+# itch.io app manifest: launches content version 2.
+# Reference: https://itch.io/docs/itch/integrating/manifest-actions.html
+# Behaviour in the itch.io desktop app has not been tested yet.
+
+[[actions]]
+name = "play"
+path = "NeonSiege.exe"
+args = ["--roguelite-content-version=2"]
+platform = "windows"

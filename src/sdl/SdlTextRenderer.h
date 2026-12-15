@@ -5,6 +5,7 @@
 
 struct SDL_Color;
 struct SDL_Renderer;
+struct SDL_Rect;
 
 namespace neon::sdl {
 
@@ -34,6 +35,16 @@ namespace neon::sdl {
 
 		bool ready() const noexcept;
 		bool supportsChinese() const noexcept;
+
+		// Wrap to the box width, then uniformly fit all lines inside its height.
+		// Existing single-line drawing remains unchanged.
+		bool drawWrapped(
+			SDL_Renderer* renderer,
+			std::string_view text,
+			TextStyle style,
+			const SDL_Rect& box,
+			const SDL_Color& color
+		) const;
 
 		bool drawCentered(
 			SDL_Renderer* renderer,

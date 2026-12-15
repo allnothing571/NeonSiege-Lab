@@ -4,6 +4,7 @@
 #include <SDL_ttf.h>
 
 #include <array>
+#include <algorithm>
 #include <iostream>
 #include <string>
 #include <utility>
@@ -136,6 +137,58 @@ namespace neon::sdl {
 
 	bool SdlTextRenderer::supportsChinese() const noexcept {
 		return ready() && impl_->chineseFont;
+	}
+
+	bool SdlTextRenderer::drawWrapped(
+		SDL_Renderer* renderer,
+		std::string_view text,
+		TextStyle style,
+		const SDL_Rect& box,
+		const SDL_Color& color) const {
+		if (!ready() || renderer == nullptr || text.empty() ||
+			box.w <= 0 || box.h <= 0) {
+			return false;
+		}
+
+		TTF_Font* font = style == TextStyle::Title
+			? impl_->titleFont : impl_->bodyFont;
+		const std::string textString{ text };
+		const int previousAlignment = TTF_GetFontWrappedAlign(font);
+		TTF_SetFontWrappedAlign(font, TTF_WRAPPED_ALIGN_CENTER);
+		SDL_Surface* surface = TTF_RenderUTF8_Blended_Wrapped(
+			font, textString.c_str(), color, static_cast<Uint32>(box.w));
+		TTF_SetFontWrappedAlign(font, previousAlignment);
+		if (surface == nullptr) {
+			return false;
+		}
+		if (surface->w <= 0 || surface->h <= 0) {
+			SDL_FreeSurface(surface);
+			return false;
+		}
+
+		SDL_Texture* texture = SDL_CreateTextureFromSurface(renderer, surface);
+		if (texture == nullptr) {
+			SDL_FreeSurface(surface);
+			return false;
+		}
+		// Fit rather than truncate: long English words and Chinese paragraphs
+		// retain all glyphs, with no byte-based slicing or card overflow.
+		const float scale = std::min({
+			1.0f,
+			static_cast<float>(box.w) / static_cast<float>(surface->w),
+			static_cast<float>(box.h) / static_cast<float>(surface->h)
+		});
+		const float width = static_cast<float>(surface->w) * scale;
+		const float height = static_cast<float>(surface->h) * scale;
+		const SDL_FRect destination{
+			static_cast<float>(box.x) + (static_cast<float>(box.w) - width) * 0.5f,
+			static_cast<float>(box.y), width, height
+		};
+		SDL_SetTextureScaleMode(texture, SDL_ScaleModeLinear);
+		const int result = SDL_RenderCopyF(renderer, texture, nullptr, &destination);
+		SDL_DestroyTexture(texture);
+		SDL_FreeSurface(surface);
+		return result == 0;
 	}
 
 	bool SdlTextRenderer::drawCentered(

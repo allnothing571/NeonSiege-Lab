@@ -7,6 +7,8 @@ All runtime paths are relative to the executable's `assets/` directory.
 - `textures/entities/player.png`
 - `textures/entities/enemy_chaser.png`
 - `textures/entities/enemy_shooter.png`
+- `textures/entities/enemy_lancer.png` (content version 2 Lancer elite)
+- `textures/entities/enemy_boss.png` (content version 2 Bastion Boss)
 - `textures/projectiles/player.png`
 - `textures/projectiles/enemy.png`
 - `textures/maps/crossfire/background.png`

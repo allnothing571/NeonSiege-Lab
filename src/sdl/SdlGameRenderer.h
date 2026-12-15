@@ -5,6 +5,7 @@
 
 #include "core/GameState.h"
 #include "core/PresentationEvent.h"
+#include "sdl/RogueliteVisuals.h"
 #include "sdl/SdlAppSettings.h"
 #include "sdl/SdlTextRenderer.h"
 #include "sdl/SdlPresentationEffects.h"
@@ -87,6 +88,9 @@ namespace neon::sdl {
 			bool selected
 		) const;
 		void renderHud(const GameSnapshot& snapshot) const;
+		void renderRogueliteOverlay(
+			const GameSnapshot& snapshot
+		) const;
 		void renderStateOverlay(const GameSnapshot& snapshot) const;
 		void renderUpgradeOverlay(
 			const GameSnapshot& snapshot
@@ -96,6 +100,10 @@ namespace neon::sdl {
 		const AssetManager& assetManager_;
 		SdlTextRenderer textRenderer_;
 		SdlPresentationEffects presentationEffects_;
+		// Render-only Lancer dash history; cleared with the presentation
+		// effects and on restart.
+		LancerAfterimageTracker lancerAfterimages_;
+		BossVisualTracker bossVisuals_;
 		UiLanguage language_ = UiLanguage::Chinese;
 		bool pauseMenuReturnEnabled_ = false;
 		int selectedUpgradeOption_ = 1;

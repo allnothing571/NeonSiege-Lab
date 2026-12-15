@@ -6,11 +6,11 @@
 
 namespace neon::sdl {
 
-	const std::array<TextureAssetDefinition, 11>&
+	const std::array<TextureAssetDefinition, 13>&
 	textureAssetDefinitions() noexcept {
 		static constexpr std::array<
 			TextureAssetDefinition,
-			11
+			13
 		> definitions{
 			TextureAssetDefinition{
 				TextureId::BackgroundCrossfire,
@@ -55,6 +55,14 @@ namespace neon::sdl {
 			TextureAssetDefinition{
 				TextureId::EnemyProjectile,
 				"textures/projectiles/enemy.png"
+			},
+			TextureAssetDefinition{
+				TextureId::EnemyLancer,
+				"textures/entities/enemy_lancer.png"
+			},
+			TextureAssetDefinition{
+				TextureId::EnemyBoss,
+				"textures/entities/enemy_boss.png"
 			}
 		};
 

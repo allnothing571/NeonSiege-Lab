@@ -10,8 +10,14 @@
 #include "core/EntityId.h"
 #include "core/LineOfSight.h"
 #include "core/Obstacle.h"
+#include "core/SweptAabb.h"
 
 namespace neon {
+
+	// Authored tuning for shooter attacks under extended roguelite content.
+	struct ShooterAttackTuning {
+		static constexpr float extendedWarningDuration = 0.60f;
+	};
 
 	class Enemy {
 	public:
@@ -165,6 +171,13 @@ namespace neon {
 			return health_ > 0;
 		}
 
+		// Read-only health, needed by the roguelite snapshot and by tests that
+		// assert the exact integer damage a hit applied. There is deliberately
+		// no setter: damage always goes through takeDamage.
+		int health() const {
+			return health_;
+		}
+
 		EnemyKind kind() const {
 			return kind_;
 		}
@@ -185,6 +198,67 @@ namespace neon {
 			return Rect{ position_.x, position_.y, size_, size_ };
 		}
 
+		// The only committed straight-line move: a continuous sweep of this
+		// body along a unit direction (SweptAabb.h semantics). The end
+		// position is checked against the world and the obstacles before it
+		// is applied; a rejected end commits nothing. Non-finite input, a
+		// non-unit direction or a negative distance moves nothing and is
+		// reported as rejected. Other enemies and the player are not
+		// obstacles for this move. There is no unchecked position setter.
+		SweepMoveResult sweepMove(
+			Vec2 unitDirection,
+			float requestedDistance,
+			const Rect& worldBounds,
+			const std::vector<Obstacle>& obstacles) {
+
+			SweepMoveResult result{};
+			result.startCenter = center();
+			result.endCenter = result.startCenter;
+
+			SweepPlan plan = planSweep(
+				bounds(),
+				unitDirection,
+				requestedDistance,
+				worldBounds,
+				obstacles);
+			if (!plan.valid) {
+				result.rejected = true;
+				result.obstructed = true;
+				result.obstruction = SweepObstruction::Rejected;
+				return result;
+			}
+
+			const auto candidateAt = [this, unitDirection](double distance) {
+				return Vec2{
+					position_.x + static_cast<float>(
+						static_cast<double>(unitDirection.x) * distance),
+					position_.y + static_cast<float>(
+						static_cast<double>(unitDirection.y) * distance) };
+			};
+
+			plan = commitSweep(plan,
+				[this, &candidateAt, &worldBounds, &obstacles](double distance) {
+					const Vec2 position = candidateAt(distance);
+					if (!std::isfinite(position.x) || !std::isfinite(position.y)) {
+						return false;
+					}
+					return canOccupy(
+						Rect{ position.x, position.y, size_, size_ },
+						worldBounds,
+						&obstacles);
+				});
+
+			if (plan.committed > 0.0) {
+				position_ = candidateAt(plan.committed);
+			}
+
+			result.obstructed = plan.obstructed;
+			result.obstruction = plan.obstruction;
+			result.committedDistance = static_cast<float>(plan.committed);
+			result.endCenter = center();
+			return result;
+		}
+
 		Rect hitbox() const {
 			const float inset = size_ * 0.2f;
 
@@ -194,6 +268,81 @@ namespace neon {
 				size_ - inset * 2.0f,
 				size_ - inset * 2.0f
 			};
+		}
+
+		// Half extent of the square body, used by the melee separation to keep
+		// two bodies from sharing the same space.
+		float halfExtent() const {
+			return size_ * 0.5f;
+		}
+
+		// Body separation move for the extended-content melee pass.
+		//
+		// It only ever moves the enemy itself: the player is never pushed. The
+		// candidate is accepted only when it stays inside the world, does not
+		// overlap an obstacle and does not overlap another living enemy, so a
+		// chaser can never be squeezed through a wall or into a body it would
+		// then be stuck inside. When no candidate is legal the enemy keeps its
+		// position and the temporary overlap is simply tolerated; contact itself
+		// deals no damage on this path.
+		bool trySeparate(
+			Vec2 delta,
+			const Rect& playerBounds,
+			const Rect& worldBounds,
+			const std::vector<Obstacle>& obstacles,
+			const std::vector<Enemy>& otherEnemies) {
+
+			const Rect initial = bounds();
+			Rect candidate = initial;
+			candidate.x += delta.x;
+			candidate.y += delta.y;
+
+			// 1. Must not intersect the player
+			if (intersects(candidate, playerBounds)) {
+				return false;
+			}
+
+			// 2. Must stay fully inside the world and not land on an obstacle
+			if (!canOccupy(candidate, worldBounds, &obstacles)) {
+				return false;
+			}
+
+			// 3. Swept path check: ensure candidate displacement does not step over thin obstacles
+			const float moveDist = std::sqrt(delta.x * delta.x + delta.y * delta.y);
+			const int steps = std::max(1, static_cast<int>(std::ceil(moveDist / 2.0f)));
+			for (int step = 1; step < steps; ++step) {
+				const float fraction = static_cast<float>(step) / static_cast<float>(steps);
+				const Rect intermediate{
+					initial.x + delta.x * fraction,
+					initial.y + delta.y * fraction,
+					initial.w,
+					initial.h
+				};
+				for (const Obstacle& obstacle : obstacles) {
+					if (intersects(intermediate, obstacle.bounds())) {
+						return false;
+					}
+				}
+			}
+
+			// 4. Must not overlap another living enemy
+			const bool overlapsOther = std::any_of(
+				otherEnemies.begin(),
+				otherEnemies.end(),
+				[this, &candidate](const Enemy& other) {
+					return other.id_ != id_ &&
+						other.isAlive() &&
+						intersects(candidate, other.bounds());
+				}
+			);
+
+			if (overlapsOther) {
+				return false;
+			}
+
+			position_.x = candidate.x;
+			position_.y = candidate.y;
+			return true;
 		}
 
 	private:

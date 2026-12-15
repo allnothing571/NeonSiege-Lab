@@ -25,9 +25,25 @@ int main() {
 	const auto& legacy =
 		neon::sdl::mapVisualFor(MapId::Legacy);
 
+	std::set<TextureId> ids{};
+	bool lancerRegistered = false;
+	bool bossRegistered = false;
+	for (const auto& definition : definitions) {
+		ids.emplace(definition.id);
+		if (definition.id == TextureId::EnemyBoss)
+			bossRegistered = definition.relativePath == "textures/entities/enemy_boss.png";
+		if (definition.id == TextureId::EnemyLancer) {
+			lancerRegistered =
+				definition.relativePath ==
+				"textures/entities/enemy_lancer.png";
+		}
+	}
+
 	const bool manifestPassed =
-		definitions.size() == 11u &&
-		paths.size() == definitions.size();
+		definitions.size() == 13u &&
+		paths.size() == definitions.size() &&
+		ids.size() == definitions.size() &&
+		lancerRegistered && bossRegistered;
 	const bool mapTexturesPassed =
 		crossfire.backgroundTexture ==
 			TextureId::BackgroundCrossfire &&

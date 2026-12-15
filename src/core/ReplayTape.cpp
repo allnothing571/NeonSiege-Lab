@@ -69,6 +69,26 @@ namespace neon {
 			return fail(error, "invalid replay map");
 		}
 
+		std::uint32_t rulesetEncoding = 0u;
+		if (!neon::gameplayRulesetToEncoding(
+			tape.ruleset,
+			rulesetEncoding)) {
+
+			return fail(error, "invalid replay ruleset");
+		}
+
+		if (!rogueliteContentVersionIsValid(tape.contentVersion)) {
+			return fail(error, "invalid replay content version");
+		}
+
+		// A legacy run is normalized on the way in as well as on the way out,
+		// so a caller that set Extended on a legacy tape can never write a
+		// legacy tape that claims extended content.
+		const RogueliteContentVersion contentVersion =
+			effectiveRogueliteContentVersion(
+				tape.ruleset,
+				tape.contentVersion);
+
 		if (tape.frames.size() > maxReplayFrames) {
 			return fail(error, "too many replay frames");
 		}
@@ -101,6 +121,21 @@ namespace neon {
 		output
 			<< "MAP "
 			<< static_cast<std::uint32_t>(tape.mapId)
+			<< '\n';
+
+		// Version 4 writes the ruleset between MAP and FIXED_DT. A tape is
+		// replayed under the ruleset it was recorded with, never under
+		// whatever mode the game happens to start in.
+		output
+			<< "RULESET "
+			<< rulesetEncoding
+			<< '\n';
+
+		// Version 5 writes the content version between RULESET and FIXED_DT.
+		// The value is always an explicit 1 or 2, and legacy always writes 1.
+		output
+			<< "CONTENT_VERSION "
+			<< rogueliteContentVersionToEncoding(contentVersion)
 			<< '\n';
 
 		output
@@ -194,6 +229,63 @@ namespace neon {
 				return fail(error, "unknown replay map");
 			}
 		}
+
+		if (candidate.version >= 4u) {
+			std::uint32_t rulesetValue = 0u;
+			if (!(input >> label) ||
+				label != "RULESET" ||
+				!(input >> rulesetValue)) {
+				return fail(error, "invalid replay ruleset");
+			}
+
+			// A version 4 tape must name its ruleset, and an unknown value is
+			// rejected rather than downgraded to Legacy.
+			if (!gameplayRulesetFromEncoding(
+				rulesetValue,
+				candidate.ruleset)) {
+
+				return fail(error, "unknown replay ruleset");
+			}
+		}
+		else {
+			// Versions 1 to 3 could only have been recorded under the legacy
+			// ruleset, so that is what they restore to.
+			candidate.ruleset = GameplayRuleset::Legacy;
+		}
+
+		if (candidate.version >= 5u) {
+			std::uint32_t contentValue = 0u;
+			if (!(input >> label) ||
+				label != "CONTENT_VERSION" ||
+				!(input >> contentValue)) {
+				return fail(error, "invalid replay content version");
+			}
+
+			// The field is mandatory and must name a known generation. An
+			// unknown value is rejected rather than silently read as original.
+			if (!rogueliteContentVersionFromEncoding(
+				contentValue,
+				candidate.contentVersion)) {
+
+				return fail(error, "unknown replay content version");
+			}
+		}
+		else {
+			// A version 4 or older tape predates the extended content, and a
+			// legacy tape can only ever be original content. Reading the same
+			// label twice would fall through to the FIXED_DT check below and be
+			// rejected there, which is why a duplicate cannot slip through.
+			candidate.contentVersion =
+				RogueliteContentVersion::Original;
+		}
+
+		// A legacy tape is normalized to original content regardless of what a
+		// version 5 file claimed, so extended content can never be reached
+		// through the legacy ruleset.
+		candidate.contentVersion =
+			effectiveRogueliteContentVersion(
+				candidate.ruleset,
+				candidate.contentVersion);
 
 		if (!(input >> label) ||
 			label != "FIXED_DT" ||

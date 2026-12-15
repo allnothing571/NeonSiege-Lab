@@ -43,7 +43,7 @@ namespace neon::sdl {
 		std::vector<AssetLoadIssue> issues{};
 	};
 
-	const std::array<TextureAssetDefinition, 11>&
+	const std::array<TextureAssetDefinition, 13>&
 	textureAssetDefinitions() noexcept;
 
 	const MapVisualDefinition& mapVisualFor(

@@ -112,6 +112,8 @@ target_sources(
     src/core/InputCommand.h
     src/core/GameState.h
     src/core/GameplayConfig.h
+    src/core/GameplayRuleset.h
+    src/core/RogueliteContentVersion.h
     src/core/UpgradeType.h
     src/core/UpgradeSystem.h
     src/core/UpgradeSystem.cpp
@@ -120,6 +122,20 @@ target_sources(
     src/core/RogueliteUpgradeCatalog.cpp
     src/core/RogueliteUpgradeSystem.h
     src/core/RogueliteUpgradeSystem.cpp
+    src/core/RogueliteCombatSystem.h
+    src/core/RogueliteCombatSystem.cpp
+    src/core/RogueliteMeleeAttackSystem.h
+    src/core/RogueliteMeleeAttackSystem.cpp
+    src/core/RogueliteReinforcementSystem.h
+    src/core/RogueliteReinforcementSystem.cpp
+    src/core/GameplayProfile.h
+    src/core/GameplayProfile.cpp
+    src/core/SweptAabb.h
+    src/core/RogueliteLancerAttackSystem.h
+    src/core/RogueliteLancerAttackSystem.cpp
+    src/core/RicochetSweep.h
+    src/core/RogueliteBossEncounter.h
+    src/core/RogueliteBossEncounter.cpp
     src/core/WaveDifficulty.h
     src/core/EnemyKind.h
     src/core/GameSnapshot.h
@@ -196,6 +212,8 @@ add_library(
     src/sdl/SdlTextRenderer.cpp
     src/sdl/SdlPresentationEffects.h
     src/sdl/SdlPresentationEffects.cpp
+    src/sdl/RogueliteVisuals.h
+    src/sdl/RogueliteVisuals.cpp
 )
 
 target_include_directories(
@@ -226,8 +244,21 @@ NeonSiege
 src/main.cpp
 src/GameApplication.h
 src/GameApplication.cpp
+src/sdl/SdlAppIcon.h
+src/sdl/SdlAppIcon.cpp
 src/SaveData.h
 src/SaveData.cpp)
+
+if(WIN32)
+    enable_language(RC)
+    target_sources(NeonSiege PRIVATE src/windows/NeonSiege.rc)
+    target_include_directories(NeonSiege PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/resources/app_icon")
+    # Rebuild the resource when either image changes, even with Make/Ninja.
+    set_property(SOURCE src/windows/NeonSiege.rc APPEND PROPERTY OBJECT_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/resources/app_icon/neon_siege.ico"
+        "${CMAKE_CURRENT_SOURCE_DIR}/resources/app_icon/window_icon.png")
+endif()
 
 add_custom_command(
     TARGET NeonSiege
@@ -368,6 +399,82 @@ target_link_libraries(
 if(MSVC)
     target_compile_options(
         CommercialRogueliteProgression
+        PRIVATE /W4 /permissive- /utf-8
+    )
+endif()
+
+# Second slice: the runtime combat rules and the simulation level integration.
+# Both are core-only targets, so they never depend on SDL or the audio stack.
+add_executable(
+    CommercialRogueliteCombat
+    exercises/commercial_roguelite_combat.cpp
+)
+
+target_link_libraries(
+    CommercialRogueliteCombat
+    PRIVATE
+    neon_core
+)
+
+if(MSVC)
+    target_compile_options(
+        CommercialRogueliteCombat
+        PRIVATE /W4 /permissive- /utf-8
+    )
+endif()
+
+add_executable(
+    CommercialRogueliteIntegration
+    exercises/commercial_roguelite_integration.cpp
+)
+
+target_link_libraries(
+    CommercialRogueliteIntegration
+    PRIVATE
+    neon_core
+)
+
+if(MSVC)
+    target_compile_options(
+        CommercialRogueliteIntegration
+        PRIVATE /W4 /permissive- /utf-8
+    )
+endif()
+
+add_executable(
+    CommercialRogueliteEncounters
+    exercises/commercial_roguelite_encounters.cpp
+)
+
+target_link_libraries(
+    CommercialRogueliteEncounters
+    PRIVATE
+    neon_core
+)
+
+if(MSVC)
+    target_compile_options(
+        CommercialRogueliteEncounters
+        PRIVATE /W4 /permissive- /utf-8
+    )
+endif()
+
+# Stage 3 of the extended content: bounded mid-wave reinforcements and the
+# shared production profile. Core-only, like the other roguelite targets.
+add_executable(
+    CommercialRogueliteReinforcements
+    exercises/commercial_roguelite_reinforcements.cpp
+)
+
+target_link_libraries(
+    CommercialRogueliteReinforcements
+    PRIVATE
+    neon_core
+)
+
+if(MSVC)
+    target_compile_options(
+        CommercialRogueliteReinforcements
         PRIVATE /W4 /permissive- /utf-8
     )
 endif()
@@ -533,6 +640,50 @@ target_link_libraries(
 if(MSVC)
     target_compile_options(
         Day7PresentationEvents
+        PRIVATE /W4 /permissive- /utf-8
+    )
+endif()
+
+add_executable(
+    CommercialRogueliteElites
+    exercises/commercial_roguelite_elites.cpp
+)
+
+target_link_libraries(
+    CommercialRogueliteElites
+    PRIVATE
+    neon_sdl
+    SDL2::SDL2-static
+)
+
+if(MSVC)
+    target_compile_options(
+        CommercialRogueliteElites
+        PRIVATE /W4 /permissive- /utf-8
+    )
+endif()
+
+add_executable(CommercialRogueliteBosses exercises/commercial_roguelite_bosses.cpp)
+target_link_libraries(CommercialRogueliteBosses PRIVATE neon_sdl SDL2::SDL2-static)
+if(MSVC)
+    target_compile_options(CommercialRogueliteBosses PRIVATE /W4 /permissive- /utf-8)
+endif()
+
+add_executable(
+    CommercialRogueliteVisuals
+    exercises/commercial_roguelite_visuals.cpp
+)
+
+target_link_libraries(
+    CommercialRogueliteVisuals
+    PRIVATE
+    neon_sdl
+    SDL2::SDL2-static
+)
+
+if(MSVC)
+    target_compile_options(
+        CommercialRogueliteVisuals
         PRIVATE /W4 /permissive- /utf-8
     )
 endif()
@@ -1210,7 +1361,10 @@ target_link_libraries(
 )
 
 if(MSVC)
-    target_compile_options(NeonSiege PRIVATE /W4 /permissive- /utf-8)
+    target_compile_options(NeonSiege PRIVATE
+        "$<$<COMPILE_LANGUAGE:CXX>:/W4>"
+        "$<$<COMPILE_LANGUAGE:CXX>:/permissive->"
+        "$<$<COMPILE_LANGUAGE:CXX>:/utf-8>")
 endif()
 
 if(BUILD_TESTING)
@@ -1263,7 +1417,29 @@ if(BUILD_TESTING)
         NAME RogueliteProgression
         COMMAND CommercialRogueliteProgression
     )
+    add_test(NAME RogueliteCombat COMMAND CommercialRogueliteCombat)
+    add_test(
+        NAME RogueliteIntegration
+        COMMAND CommercialRogueliteIntegration
+    )
+    add_test(
+        NAME RogueliteEncounters
+        COMMAND CommercialRogueliteEncounters
+    )
+    add_test(
+        NAME RogueliteReinforcements
+        COMMAND CommercialRogueliteReinforcements
+    )
+    add_test(
+        NAME RogueliteVisuals
+        COMMAND CommercialRogueliteVisuals
+    )
+    add_test(
+        NAME RogueliteElites
+        COMMAND CommercialRogueliteElites
+    )
     add_test(NAME EnemyObstacleDamage COMMAND Day7EnemyObstacleDamage)
+    add_test(NAME RogueliteBosses COMMAND CommercialRogueliteBosses)
     add_test(NAME AutoReload COMMAND Day7AutoReload)
     add_test(NAME SpawnSafety COMMAND Day7SpawnSafety)
     add_test(NAME EnemyBoundary COMMAND Day7EnemyBoundary)

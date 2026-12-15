@@ -21,6 +21,10 @@ namespace neon::sdl {
 		Player,
 		PlayerProjectile,
 		EnemyProjectile,
+		// Extended-content Lancer elite, appended so every earlier id keeps
+		// its value.
+		EnemyLancer,
+		EnemyBoss,
 		Count
 	};
 
@@ -53,6 +57,16 @@ namespace neon::sdl {
 		) const;
 
 		void clear();
+
+		// Lowest alpha counted as visible when a loaded image is cropped to
+		// its visible content. Obstacles use 24, Lancer and Boss use 17 (their reviewed
+		// content box is alpha > 16, without the faint stray pixels that
+		// reach the frame edges), everything else 1 as before.
+		static unsigned char visibleAlphaThreshold(TextureId id) noexcept;
+
+		// The Lancer and Boss are filtered linearly; every other texture keeps
+		// nearest-neighbour scaling.
+		static bool usesLinearFiltering(TextureId id) noexcept;
 
 	private:
 		static std::size_t toIndex(
